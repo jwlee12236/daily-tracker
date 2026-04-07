@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=DM+Mono:wght@300;400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --cream: #F5F0E8; --cream-dark: #EDE6D8; --ink: #1C1A17;
+    --ink-light: #4A4540; --ink-muted: #8C847A; --ink-faint: #C4BCB2;
+    --amber: #C4732A; --amber-light: #F0D5B8; --amber-pale: #FAF0E6;
+    --rule: #D8D0C4; --white: #FDFBF8; --blue: #4A6FA5; --green: #5A8C4A;
+    --red: #C44E3A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--cream); color: var(--ink); font-family: 'DM Sans', sans-serif; font-weight: 300; min-height: 100vh; }
+  .app { max-width: 860px; margin: 0 auto; padding: 0 28px 80px; }
+
+  /* Header */
+  .site-header { padding: 48px 0 28px; border-bottom: 1px solid var(--rule); margin-bottom: 36px; display: flex; align-items: flex-end; justify-content: space-between; }
+  .site-title { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 400; letter-spacing: -0.02em; }
+  .site-date { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-muted); letter-spacing: 0.08em; text-transform: uppercase; padding-bottom: 4px; }
+
+  /* Nav */
+  .nav { display: flex; margin-bottom: 36px; border-bottom: 1px solid var(--rule); }
+  .nav-btn { background: none; border: none; padding: 10px 20px 12px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+  .nav-btn:hover { color: var(--ink); }
+  .nav-btn.active { color: var(--amber); border-bottom-color: var(--amber); }
+
+  /* Sections */
+  .section { display: none; }
+  .section.active { display: block; animation: fadeUp .22s ease; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+  /* Log form */
+  .logged-banner { background: var(--amber-pale); border: 1px solid var(--amber-light); padding: 11px 18px; margin-bottom: 22px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .08em; color: var(--amber); display: none; justify-content: space-between; align-items: center; }
+  .logged-banner.show { display: flex; }
+  .btn-sm { background: none; border: 1px solid currentColor; padding: 4px 12px; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: background .12s; }
+  .btn-sm:hover { background: rgba(0,0,0,.05); }
+
+  .fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media(max-width:520px){ .fields-grid { grid-template-columns:1fr; } }
+
+  .field { background: var(--white); border: 1px solid var(--rule); padding: 16px 18px; }
+  .field-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .field-val { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--amber); }
+
+  .sleep-row { display: flex; align-items: baseline; gap: 6px; }
+  .sleep-in { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 300; color: var(--amber); background: none; border: none; outline: none; width: 72px; }
+  .sleep-unit { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--ink-muted); }
+
+  .stars { display: flex; gap: 5px; }
+  .star { font-size: 22px; color: var(--ink-faint); cursor: pointer; transition: color .1s, transform .1s; user-select: none; }
+  .star.on { color: var(--amber); }
+  .star:hover { transform: scale(1.15); }
+
+  .pills { display: flex; gap: 7px; flex-wrap: wrap; }
+  .pill { padding: 5px 11px; border: 1px solid var(--rule); background: none; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); cursor: pointer; transition: all .12s; }
+  .pill:hover { border-color: var(--amber); color: var(--amber); }
+  .pill.on { background: var(--amber); border-color: var(--amber); color: var(--white); }
+
+  .notes-wrap { background: var(--white); border: 1px solid var(--rule); padding: 16px 18px; margin-bottom: 18px; }
+  .notes-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 8px; }
+  textarea { width: 100%; background: none; border: none; outline: none; font-family: 'DM Sans', sans-serif; font-weight: 300; font-size: 14px; color: var(--ink); resize: none; min-height: 54px; line-height: 1.6; }
+  textarea::placeholder { color: var(--ink-faint); }
+
+  .save-row { display: flex; align-items: center; gap: 16px; }
+  .btn-save { background: var(--ink); color: var(--cream); border: none; padding: 12px 30px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; transition: background .15s; }
+  .btn-save:hover { background: var(--amber); }
+  .save-flash { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--amber); opacity: 0; transition: opacity .3s; }
+  .save-flash.show { opacity: 1; }
+
+  /* Custom metrics */
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 400; }
+  .btn-add { background: none; border: 1px solid var(--rule); padding: 6px 14px; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); cursor: pointer; transition: all .12s; }
+  .btn-add:hover { border-color: var(--amber); color: var(--amber); }
+
+  .metric-form { background: var(--white); border: 1px solid var(--amber-light); padding: 20px; margin-bottom: 20px; display: none; }
+  .metric-form.show { display: block; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-row input, .form-row select { background: var(--cream); border: 1px solid var(--rule); padding: 8px 12px; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--ink); outline: none; width: 100%; }
+  .form-row input:focus, .form-row select:focus { border-color: var(--amber); }
+  .form-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 5px; }
+
+  .metrics-list { display: flex; flex-direction: column; gap: 8px; }
+  .metric-row { background: var(--white); border: 1px solid var(--rule); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+  .metric-name { font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; }
+  .metric-meta { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-muted); letter-spacing: .06em; text-transform: uppercase; margin-top: 2px; }
+  .btn-del { background: none; border: none; color: var(--ink-faint); cursor: pointer; font-size: 16px; padding: 2px 6px; transition: color .12s; }
+  .btn-del:hover { color: var(--red); }
+
+  /* History */
+  .hist-table { width: 100%; border-collapse: collapse; }
+  .hist-table th { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); text-align: left; padding: 0 10px 10px 0; border-bottom: 1px solid var(--rule); }
+  .hist-table td { padding: 11px 10px 11px 0; border-bottom: 1px solid var(--rule); font-family: 'DM Mono', monospace; font-size: 12px; color: var(--ink-light); vertical-align: middle; }
+  .hist-table tr:hover td { background: var(--cream-dark); }
+  .dots { display: flex; gap: 3px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); }
+  .dot.on { background: var(--amber); }
+  .tag { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: .07em; text-transform: uppercase; padding: 2px 6px; border: 1px solid var(--rule); color: var(--ink-muted); }
+  .tag.hi { border-color: var(--amber); color: var(--amber); }
+
+  /* Search */
+  .search-wrap { margin-bottom: 24px; }
+  .search-in { width: 100%; background: var(--white); border: 1px solid var(--rule); padding: 12px 16px; font-family: 'DM Sans', sans-serif; font-weight: 300; font-size: 14px; color: var(--ink); outline: none; }
+  .search-in:focus { border-color: var(--amber); }
+  .search-results { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .search-hit { background: var(--white); border: 1px solid var(--rule); padding: 14px 18px; }
+  .hit-date { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-muted); letter-spacing: .08em; margin-bottom: 5px; }
+  .hit-note { font-size: 14px; color: var(--ink-light); line-height: 1.55; }
+  mark { background: var(--amber-light); color: var(--ink); padding: 0 2px; }
+
+  /* Charts */
+  .chart-controls { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .range-btn { background: none; border: 1px solid var(--rule); padding: 5px 14px; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); cursor: pointer; transition: all .12s; }
+  .range-btn.active { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+  .chart-wrap { background: var(--white); border: 1px solid var(--rule); padding: 24px; margin-bottom: 20px; position: relative; }
+  .chart-title { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 400; margin-bottom: 16px; }
+  .chart-canvas { height: 200px !important; }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width:600px){ .charts-grid { grid-template-columns:1fr; } }
+
+  /* Heatmap */
+  .hm-wrap { background: var(--white); border: 1px solid var(--rule); padding: 28px; }
+  .hm-sub { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-muted); letter-spacing: .07em; margin-bottom: 24px; }
+  .hm-table { border-collapse: collapse; width: 100%; }
+  .hm-table th { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); text-align: center; padding: 0 0 8px; font-weight: 400; }
+  .hm-table td { text-align: center; font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 300; height: 52px; width: 70px; }
+  .hm-row-lbl { text-align: left !important; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); padding-right: 10px; white-space: nowrap; width: auto; }
+  .hm-diag { background: var(--cream-dark) !important; color: var(--ink-faint) !important; }
+  .hm-empty { background: var(--cream) !important; }
+  .legend { display: flex; align-items: center; gap: 8px; margin-top: 18px; justify-content: flex-end; }
+  .legend-bar { width: 110px; height: 5px; background: linear-gradient(to right,#4A6FA5,#F5F0E8,#C4732A); }
+  .legend-lbl { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: .08em; color: var(--ink-muted); text-transform: uppercase; }
+  .insights { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--rule); }
+  .insight-ttl { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 10px; }
+  .insight { font-size: 13px; color: var(--ink-light); padding-left: 12px; border-left: 2px solid var(--amber); margin-bottom: 8px; line-height: 1.5; }
+
+  /* Summary */
+  .streak-block { background: var(--amber-pale); border: 1px solid var(--amber-light); padding: 18px 22px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
+  .streak-lbl { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); margin-bottom: 4px; }
+  .streak-num { font-family: 'Playfair Display', serif; font-size: 34px; color: var(--amber); }
+  .streak-unit { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--amber); margin-left: 4px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 32px; }
+  @media(max-width:520px){ .stats-grid { grid-template-columns:1fr 1fr; } }
+  .stat-card { background: var(--white); border: 1px solid var(--rule); padding: 18px; }
+  .stat-lbl { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .stat-val { font-family: 'DM Mono', monospace; font-size: 24px; font-weight: 300; }
+  .stat-sub { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-muted); margin-top: 4px; }
+  .up { color: var(--green); } .down { color: var(--red); } .flat { color: var(--ink-muted); }
+
+  /* Digest */
+  .digest-section { margin-top: 32px; }
+  .digest-card { background: var(--white); border: 1px solid var(--rule); padding: 26px 28px; }
+  .digest-prose { font-family: 'DM Sans', sans-serif; font-weight: 300; font-size: 15px; line-height: 1.8; color: var(--ink-light); white-space: pre-wrap; }
+  .digest-meta { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-muted); letter-spacing: .07em; margin-bottom: 16px; }
+  .btn-generate { background: none; border: 1px solid var(--rule); padding: 10px 20px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); cursor: pointer; transition: all .15s; margin-top: 20px; }
+  .btn-generate:hover { border-color: var(--amber); color: var(--amber); }
+  .btn-generate:disabled { opacity: .5; cursor: default; }
+  .api-notice { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-muted); letter-spacing: .06em; margin-top: 10px; line-height: 1.7; }
+
+  /* Empty / loading */
+  .empty { text-align: center; padding: 60px 20px; }
+  .empty-title { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 400; color: var(--ink-light); margin-bottom: 6px; }
+  .empty-sub { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-muted); letter-spacing: .06em; }
+  .loading { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-muted); letter-spacing: .08em; padding: 30px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="site-header">
+    <h1 class="site-title">Daily Tracker</h1>
+    <span class="site-date" id="hdr-date"></span>
+  </header>
+
+  <nav class="nav">
+    <button class="nav-btn active" onclick="nav('log',this)">Log</button>
+    <button class="nav-btn" onclick="nav('history',this)">History</button>
+    <button class="nav-btn" onclick="nav('charts',this)">Charts</button>
+    <button class="nav-btn" onclick="nav('heatmap',this)">Heatmap</button>
+    <button class="nav-btn" onclick="nav('summary',this)">Summary</button>
+    <button class="nav-btn" onclick="nav('metrics',this)">Metrics</button>
+  </nav>
+
+  <!-- LOG -->
+  <div class="section active" id="sec-log">
+    <div class="logged-banner" id="log-banner">
+      <span>Today already logged — editing</span>
+      <button class="btn-sm" style="color:var(--amber)" onclick="clearToday()">Clear &amp; restart</button>
+    </div>
+    <div id="fields-grid" class="fields-grid"></div>
+    <div class="notes-wrap">
+      <div class="notes-label">Notes</div>
+      <textarea id="notes" rows="2" placeholder="Anything worth remembering..."></textarea>
+    </div>
+    <div class="save-row">
+      <button class="btn-save" onclick="saveEntry()">Save entry</button>
+      <span class="save-flash" id="save-flash">Saved.</span>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="section" id="sec-history">
+    <div class="section-head">
+      <h2 class="section-title">Entry log</h2>
+      <span id="hist-count" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ink-muted)"></span>
+    </div>
+    <div class="search-wrap">
+      <input class="search-in" id="search-in" placeholder="Search notes..." oninput="searchNotes(this.value)">
+      <div class="search-results" id="search-results"></div>
+    </div>
+    <div id="hist-body"></div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="section" id="sec-charts">
+    <div class="section-head" style="margin-bottom:8px">
+      <h2 class="section-title">Trends</h2>
+    </div>
+    <div class="chart-controls">
+      <button class="range-btn active" onclick="setRange(7,this)">7d</button>
+      <button class="range-btn" onclick="setRange(14,this)">14d</button>
+      <button class="range-btn" onclick="setRange(30,this)">30d</button>
+      <button class="range-btn" onclick="setRange(90,this)">90d</button>
+    </div>
+    <div class="charts-grid" id="charts-grid"></div>
+  </div>
+
+  <!-- HEATMAP -->
+  <div class="section" id="sec-heatmap">
+    <div id="hm-body"></div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="section" id="sec-summary">
+    <div id="sum-body"></div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="section" id="sec-metrics">
+    <div class="section-head">
+      <h2 class="section-title">Custom metrics</h2>
+      <button class="btn-add" onclick="toggleMetricForm()">+ Add metric</button>
+    </div>
+
+    <div class="metric-form" id="metric-form">
+      <div class="form-row">
+        <div>
+          <div class="form-label">Label</div>
+          <input id="m-label" placeholder="e.g. Water intake" oninput="autoKey()">
+        </div>
+        <div>
+          <div class="form-label">Key (no spaces)</div>
+          <input id="m-key" placeholder="e.g. water">
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <div class="form-label">Type</div>
+          <select id="m-type">
+            <option value="stars">Stars (1–5)</option>
+            <option value="float">Number (e.g. hours)</option>
+            <option value="pills">Options (pills)</option>
+          </select>
+        </div>
+        <div id="m-options-wrap" style="display:none">
+          <div class="form-label">Options (comma separated)</div>
+          <input id="m-options" placeholder="None, Light, Heavy">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:4px">
+        <button class="btn-save" onclick="createMetric()">Add metric</button>
+        <button class="btn-sm" onclick="toggleMetricForm()">Cancel</button>
+      </div>
+    </div>
+
+    <div class="metrics-list" id="metrics-list"></div>
+  </div>
+
+</div>
+
+<script>
+// ── API helpers ───────────────────────────────────────────────────────────────
+const api = {
+  get:  url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(r)),
+  post: (url, body) => fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(r => r.ok ? r.json() : Promise.reject(r)),
+  del:  url => fetch(url, { method:'DELETE' }).then(r => r.json()),
+};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let METRICS = [];
+let formVals = {};
+let chartRange = 7;
+let chartInstances = {};
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  document.getElementById('hdr-date').textContent =
+    new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}).toUpperCase();
+  await loadMetrics();
+  buildLogForm();
+  await prefillToday();
+  document.getElementById('m-type').addEventListener('change', e => {
+    document.getElementById('m-options-wrap').style.display = e.target.value === 'pills' ? 'block' : 'none';
+  });
+});
+
+function todayStr() { return new Date().toISOString().slice(0,10); }
+
+async function loadMetrics() {
+  METRICS = await api.get('/api/metrics');
+}
+
+// ── Nav ───────────────────────────────────────────────────────────────────────
+function nav(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  btn.classList.add('active');
+  const actions = {
+    history: renderHistory,
+    charts: () => renderCharts(chartRange),
+    heatmap: renderHeatmap,
+    summary: renderSummary,
+    metrics: renderMetricsList,
+  };
+  if (actions[id]) actions[id]();
+}
+
+// ── Log form ──────────────────────────────────────────────────────────────────
+function buildLogForm() {
+  const grid = document.getElementById('fields-grid');
+  grid.innerHTML = '';
+  formVals = {};
+  METRICS.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'field';
+    el.innerHTML = fieldHTML(m);
+    grid.appendChild(el);
+  });
+}
+
+function fieldHTML(m) {
+  const lbl = `<div class="field-label"><span>${m.label}</span><span class="field-val" id="fv-${m.key}">—</span></div>`;
+  if (m.type === 'float') {
+    return `${lbl}<div class="sleep-row">
+      <input class="sleep-in" id="fi-${m.key}" type="number" min="${m.min_val}" max="${m.max_val}" step="0.5" placeholder="${m.max_val/2}" oninput="formVals['${m.key}']=parseFloat(this.value);document.getElementById('fv-${m.key}').textContent=this.value||'—'">
+      <span class="sleep-unit">${m.key === 'sleep' ? 'hrs' : ''}</span>
+    </div>`;
+  }
+  if (m.type === 'stars') {
+    const stars = Array.from({length: m.max_val}, (_,i) =>
+      `<span class="star" onclick="setStar('${m.key}',${i+1})">★</span>`).join('');
+    return `${lbl}<div class="stars" id="stars-${m.key}">${stars}</div>`;
+  }
+  if (m.type === 'pills') {
+    const opts = m.options || [];
+    const pills = opts.map((o,i) =>
+      `<button class="pill" data-val="${i}" onclick="setPill('${m.key}',${i},'${o}')">${o}</button>`).join('');
+    return `${lbl}<div class="pills">${pills}</div>`;
+  }
+  return lbl;
+}
+
+function setStar(key, val) {
+  formVals[key] = val;
+  document.getElementById('fv-' + key).textContent = val + '/5';
+  document.querySelectorAll(`#stars-${key} .star`).forEach((s,i) => s.classList.toggle('on', i < val));
+}
+
+function setPill(key, val, label) {
+  formVals[key] = val;
+  document.getElementById('fv-' + key).textContent = label;
+  document.querySelectorAll(`.pills .pill`).forEach(p => {
+    const field = p.closest('.field');
+    if (field && field.querySelector(`#stars-${key}, [id^="fi-${key}"]`)) return;
+  });
+  // find pills in the right field
+  const allPills = document.querySelectorAll('.pill');
+  allPills.forEach(p => {
+    if (p.onclick && p.onclick.toString().includes(`'${key}'`)) {
+      p.classList.toggle('on', parseInt(p.dataset.val) === val);
+    }
+  });
+}
+
+async function prefillToday() {
+  try {
+    const entry = await api.get('/api/entries/' + todayStr());
+    document.getElementById('log-banner').classList.add('show');
+    document.getElementById('notes').value = entry.notes || '';
+    Object.entries(entry.readings).forEach(([k, v]) => {
+      const metric = METRICS.find(m => m.key === k);
+      if (!metric) return;
+      formVals[k] = v;
+      if (metric.type === 'stars') setStar(k, v);
+      else if (metric.type === 'pills') {
+        const opts = metric.options || [];
+        setPill(k, v, opts[v] || v);
+      } else {
+        const inp = document.getElementById('fi-' + k);
+        if (inp) { inp.value = v; document.getElementById('fv-' + k).textContent = v; }
+      }
+    });
+  } catch {}
+}
+
+async function clearToday() {
+  await api.del('/api/entries/' + todayStr());
+  location.reload();
+}
+
+async function saveEntry() {
+  const readings = Object.entries(formVals).map(([metric_key, value]) => ({ metric_key, value }));
+  const missing = METRICS.filter(m => formVals[m.key] === undefined || formVals[m.key] === null);
+  if (missing.length) { alert('Please fill in: ' + missing.map(m => m.label).join(', ')); return; }
+  await api.post('/api/entries', {
+    date: todayStr(),
+    notes: document.getElementById('notes').value.trim(),
+    readings
+  });
+  const f = document.getElementById('save-flash');
+  f.classList.add('show');
+  document.getElementById('log-banner').classList.add('show');
+  setTimeout(() => f.classList.remove('show'), 2000);
+}
+
+// ── History ───────────────────────────────────────────────────────────────────
+async function renderHistory() {
+  const entries = await api.get('/api/entries?limit=60');
+  document.getElementById('hist-count').textContent = entries.length + ' entries';
+  const body = document.getElementById('hist-body');
+  if (!entries.length) { body.innerHTML = emptyHTML('Nothing logged yet.','Start with today.'); return; }
+
+  const cols = METRICS.slice(0,5);
+  const headers = cols.map(m => `<th>${m.label}</th>`).join('');
+  const rows = entries.map(e => {
+    const cells = cols.map(m => {
+      const v = e.readings[m.key];
+      if (v === undefined) return '<td>—</td>';
+      if (m.type === 'float') return `<td>${v}${m.key==='sleep'?'h':''}</td>`;
+      if (m.type === 'stars') {
+        const dots = Array.from({length:5},(_,i)=>`<span class="dot${i<v?' on':''}"></span>`).join('');
+        return `<td><div class="dots">${dots}</div></td>`;
+      }
+      if (m.type === 'pills') {
+        const opts = m.options || [];
+        const lbl = opts[v] || v;
+        return `<td><span class="tag${v>=2?' hi':''}">${lbl}</span></td>`;
+      }
+      return `<td>${v}</td>`;
+    }).join('');
+    return `<tr><td>${e.date}</td>${cells}</tr>`;
+  }).join('');
+
+  body.innerHTML = `<table class="hist-table">
+    <thead><tr><th>Date</th>${headers}</tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+let searchTimer;
+function searchNotes(q) {
+  clearTimeout(searchTimer);
+  const res = document.getElementById('search-results');
+  if (q.length < 2) { res.innerHTML = ''; return; }
+  searchTimer = setTimeout(async () => {
+    try {
+      const hits = await api.get('/api/search?q=' + encodeURIComponent(q));
+      if (!hits.length) { res.innerHTML = '<div class="empty-sub" style="padding:12px 0">No notes match that.</div>'; return; }
+      res.innerHTML = hits.map(h => {
+        const highlighted = h.notes.replace(new RegExp(`(${q})`, 'gi'), '<mark>$1</mark>');
+        return `<div class="search-hit"><div class="hit-date">${h.date}</div><div class="hit-note">${highlighted}</div></div>`;
+      }).join('');
+    } catch {}
+  }, 280);
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+function setRange(days, btn) {
+  chartRange = days;
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCharts(days);
+}
+
+const CHART_COLORS = {
+  sleep: '#4A6FA5', exercise: '#8C847A', diet: '#5A8C4A',
+  energy: '#C4732A', focus: '#9B6FA5', mood: '#C44E3A'
+};
+
+async function renderCharts(days) {
+  const data = await api.get('/api/analytics/timeseries?days=' + days);
+  const grid = document.getElementById('charts-grid');
+
+  // destroy old charts
+  Object.values(chartInstances).forEach(c => c.destroy());
+  chartInstances = {};
+
+  if (!data.length) { grid.innerHTML = emptyHTML('Not enough data','Log more entries.'); return; }
+
+  grid.innerHTML = '';
+  METRICS.forEach(m => {
+    const vals = data.map(d => d[m.key] !== undefined ? d[m.key] : null);
+    if (vals.every(v => v === null)) return;
+    const color = CHART_COLORS[m.key] || '#C4732A';
+    const id = 'chart-' + m.key;
+    const wrap = document.createElement('div');
+    wrap.className = 'chart-wrap';
+    wrap.innerHTML = `<div class="chart-title">${m.label}</div><canvas id="${id}" class="chart-canvas"></canvas>`;
+    grid.appendChild(wrap);
+
+    const ctx = document.getElementById(id).getContext('2d');
+    chartInstances[m.key] = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: data.map(d => d.date.slice(5)),
+        datasets: [{
+          data: vals,
+          borderColor: color,
+          backgroundColor: color + '18',
+          borderWidth: 1.5,
+          pointRadius: 3,
+          pointBackgroundColor: color,
+          tension: 0.35,
+          fill: true,
+          spanGaps: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: '#D8D0C420' }, ticks: { font: { family: 'DM Mono', size: 9 }, color: '#8C847A', maxTicksLimit: 8 } },
+          y: {
+            grid: { color: '#D8D0C440' },
+            ticks: { font: { family: 'DM Mono', size: 9 }, color: '#8C847A' },
+            min: m.type === 'float' ? undefined : m.min_val - 0.5,
+            max: m.type === 'float' ? undefined : m.max_val + 0.2,
+          }
+        }
+      }
+    });
+  });
+}
+
+// ── Heatmap ───────────────────────────────────────────────────────────────────
+function rColor(r) {
+  if (r === null) return '#F5F0E8';
+  const pos=[196,115,42], neg=[74,111,165], mid=[245,240,232];
+  const t = Math.abs(r);
+  const c = r > 0 ? pos.map((v,i)=>Math.round(mid[i]+(v-mid[i])*t)) : neg.map((v,i)=>Math.round(mid[i]+(v-mid[i])*t));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function rText(r) {
+  if (r===null) return '#C4BCB2';
+  const v = Math.abs(r);
+  return v>0.6?'#1C1A17':v>0.3?'#4A4540':'#8C847A';
+}
+
+async function renderHeatmap() {
+  const body = document.getElementById('hm-body');
+  const data = await api.get('/api/analytics/correlations');
+  if (data.error) {
+    body.innerHTML = emptyHTML('Need more data', `${data.count || 0} entries so far. Log 7+ days to unlock.`);
+    return;
+  }
+  const { matrix, keys, n } = data;
+  const labels = {};
+  METRICS.forEach(m => labels[m.key] = m.label);
+  keys.forEach(k => { if (!labels[k]) labels[k] = k; });
+
+  const headerCells = keys.map(k => `<th>${labels[k] || k}</th>`).join('');
+  const bodyRows = keys.map((rk, ri) =>
+    `<tr><td class="hm-row-lbl">${labels[rk]||rk}</td>` +
+    keys.map((ck, ci) => {
+      if (ci > ri) return `<td class="hm-empty"></td>`;
+      if (ci === ri) return `<td class="hm-diag">1.0</td>`;
+      const r = matrix[rk][ck];
+      const sign = r >= 0 ? '+' : '';
+      return `<td style="background:${rColor(r)};color:${rText(r)}">${r !== null ? sign+r.toFixed(2) : '—'}</td>`;
+    }).join('') + '</tr>'
+  ).join('');
+
+  // insights
+  const pairs = [];
+  keys.forEach((a,ai) => keys.forEach((b,bi) => {
+    if (bi>=ai) return;
+    const r = matrix[a][b];
+    if (r!==null) pairs.push({r,a,b});
+  }));
+  pairs.sort((x,y)=>Math.abs(y.r)-Math.abs(x.r));
+
+  const insightHTML = pairs.slice(0,4).map(p => {
+    const dir = p.r > 0 ? 'rise together' : 'move in opposite directions';
+    const str = Math.abs(p.r)>0.6?'strongly':Math.abs(p.r)>0.35?'moderately':'weakly';
+    return `<div class="insight">${labels[p.a]||p.a} and ${labels[p.b]||p.b} are ${str} linked — they ${dir} (r = ${p.r>0?'+':''}${p.r.toFixed(2)}).</div>`;
+  }).join('') || '<div class="insight">Not enough variation yet — keep logging.</div>';
+
+  body.innerHTML = `<div class="hm-wrap">
+    <h2 class="section-title" style="margin-bottom:6px">Correlation map</h2>
+    <div class="hm-sub">${n} days of data · Pearson r coefficient</div>
+    <div style="overflow-x:auto"><table class="hm-table">
+      <thead><tr><th></th>${headerCells}</tr></thead>
+      <tbody>${bodyRows}</tbody>
+    </table></div>
+    <div class="legend">
+      <span class="legend-lbl">inverse</span>
+      <div class="legend-bar"></div>
+      <span class="legend-lbl">positive</span>
+    </div>
+    <div class="insights">
+      <div class="insight-ttl">Key relationships</div>
+      ${insightHTML}
+    </div>
+  </div>`;
+}
+
+// ── Summary ───────────────────────────────────────────────────────────────────
+async function renderSummary() {
+  const entries = await api.get('/api/entries?limit=365');
+  const body = document.getElementById('sum-body');
+  if (entries.length < 3) { body.innerHTML = emptyHTML('Not enough data','Log at least 3 days.'); return; }
+
+  const recent = entries.slice(0, 7);
+  const all = entries;
+
+  function avg(list, key) {
+    const vals = list.map(e => e.readings[key]).filter(v => v !== undefined);
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+  }
+
+  // streak
+  const dateSet = new Set(entries.map(e=>e.date));
+  const today = todayStr();
+  let streak = 0;
+  for (let i=0;i<365;i++){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    if (dateSet.has(d.toISOString().slice(0,10))) streak++;
+    else break;
+  }
+
+  const cards = METRICS.map(m => {
+    const r7 = avg(recent, m.key), rAll = avg(all, m.key);
+    if (r7===null) return '';
+    const trend = r7 > rAll+0.2 ? '<span class="up">↑</span>' : r7 < rAll-0.2 ? '<span class="down">↓</span>' : '<span class="flat">—</span>';
+    const suffix = m.key==='sleep'?'h':m.type==='stars'?'/5':'';
+    return `<div class="stat-card">
+      <div class="stat-lbl"><span>${m.label}</span>${trend}</div>
+      <div class="stat-val">${r7.toFixed(1)}${suffix}</div>
+      <div class="stat-sub">All-time: ${rAll.toFixed(1)}${suffix}</div>
+    </div>`;
+  }).join('');
+
+  // digest
+  const digest = await api.get('/api/digest');
+
+  body.innerHTML = `
+    <div class="streak-block">
+      <div><div class="streak-lbl">Current streak</div><div><span class="streak-num">${streak}</span><span class="streak-unit">day${streak!==1?'s':''}</span></div></div>
+      <div style="text-align:right"><div class="streak-lbl">Total logged</div><div><span class="streak-num">${all.length}</span><span class="streak-unit">days</span></div></div>
+    </div>
+    <div class="section-head"><h2 class="section-title">Last 7 days vs all-time</h2></div>
+    <div class="stats-grid">${cards}</div>
+    <div class="digest-section">
+      <h2 class="section-title" style="margin-bottom:16px">Weekly digest</h2>
+      <div class="digest-card">
+        ${digest.content
+          ? `<div class="digest-meta">Generated for week of ${digest.week_start}</div><div class="digest-prose">${digest.content}</div>`
+          : `<div class="digest-prose" style="color:var(--ink-muted)">No digest yet. Generate one below.</div>`}
+      </div>
+      <button class="btn-generate" id="gen-btn" onclick="generateDigest()">Generate weekly digest</button>
+      <div class="api-notice">Requires ANTHROPIC_API_KEY environment variable to be set when starting the server.</div>
+    </div>`;
+}
+
+async function generateDigest() {
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true; btn.textContent = 'Generating...';
+  try {
+    const result = await api.post('/api/digest/generate', {});
+    document.querySelector('.digest-card').innerHTML =
+      `<div class="digest-meta">Generated for week of ${result.week_start}</div><div class="digest-prose">${result.content}</div>`;
+  } catch (e) {
+    alert('Could not generate digest. Make sure ANTHROPIC_API_KEY is set and you have 7+ days of data.');
+  }
+  btn.disabled = false; btn.textContent = 'Regenerate';
+}
+
+// ── Custom metrics ────────────────────────────────────────────────────────────
+function toggleMetricForm() {
+  const f = document.getElementById('metric-form');
+  f.classList.toggle('show');
+}
+function autoKey() {
+  const lbl = document.getElementById('m-label').value;
+  document.getElementById('m-key').value = lbl.toLowerCase().replace(/\s+/g,'_').replace(/[^a-z0-9_]/g,'');
+}
+async function createMetric() {
+  const label = document.getElementById('m-label').value.trim();
+  const key = document.getElementById('m-key').value.trim();
+  const type = document.getElementById('m-type').value;
+  const optRaw = document.getElementById('m-options').value;
+  if (!label || !key) { alert('Label and key are required.'); return; }
+  const options = type==='pills' ? optRaw.split(',').map(s=>s.trim()).filter(Boolean) : null;
+  await api.post('/api/metrics', { key, label, type, min_val:1, max_val:type==='float'?12:options?options.length-1:5, options });
+  await loadMetrics();
+  buildLogForm();
+  toggleMetricForm();
+  renderMetricsList();
+  document.getElementById('m-label').value=''; document.getElementById('m-key').value='';
+}
+async function deleteMetric(key) {
+  if (!confirm(`Remove metric "${key}"? Existing readings are kept.`)) return;
+  await api.del('/api/metrics/' + key);
+  await loadMetrics();
+  buildLogForm();
+  renderMetricsList();
+}
+async function renderMetricsList() {
+  const list = document.getElementById('metrics-list');
+  list.innerHTML = METRICS.map(m =>
+    `<div class="metric-row">
+      <div><div class="metric-name">${m.label}</div><div class="metric-meta">${m.key} · ${m.type}</div></div>
+      ${['sleep','exercise','diet','energy','focus','mood'].includes(m.key) ? '' : `<button class="btn-del" onclick="deleteMetric('${m.key}')">×</button>`}
+    </div>`
+  ).join('');
+}
+
+// ── Util ──────────────────────────────────────────────────────────────────────
+function emptyHTML(title, sub) {
+  return `<div class="empty"><p class="empty-title">${title}</p><p class="empty-sub">${sub}</p></div>`;
+}
+</script>
+</body>
+</html>
